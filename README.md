@@ -54,3 +54,14 @@ Endpoints: `GET /v1/models`, `POST /v1/chat/completions`
 (streaming and non-streaming, CORS enabled). Works only while the Colab
 runtime + relay cell are running; otherwise 503. Keep the key private —
 whoever uses it burns your Colab compute units.
+
+## Voice + SFX API
+With `audio_server.py` (voice-sfx-colab) running on Colab :8091 and the
+relay cell connected, same auth (Bearer CHAT_PASSWORD):
+- `POST /v1/audio/speech` `{input, voice?/speaker?, instructions?, emotion?, language?}`
+  → `audio/wav`. No voice = Qwen3-TTS VoiceDesign from instructions+emotion;
+  voice/speaker name (e.g. `Ryan`) = CustomVoice preset + emotion instruction.
+- `POST /api/sfx` `{prompt, duration? (≤47s), negative_prompt?, seed?, steps?}`
+  → `audio/wav` from Stable Audio Open.
+Agent routes by `upstream` field: chat → llama :8090, audio → :8091
+(`AUDIO_BASE` env). Wav bodies travel base64-chunked over the websocket.
