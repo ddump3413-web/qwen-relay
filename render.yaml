@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: qwen-relay
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /api/status
+    envVars:
+      - key: RELAY_TOKEN
+        generateValue: true
+      - key: CHAT_PASSWORD
+        sync: false
