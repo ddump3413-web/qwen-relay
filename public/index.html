@@ -95,7 +95,7 @@ code{font:13px/1.5 ui-monospace,Menlo,Consolas,monospace}
 <header>
   <button id="burger">☰</button>
   <span class="model">Qwen4-35B-A3B</span><span class="dot" id="dot"></span><span id="status">checking…</span>
-  <div id="meterWrap"><div id="meterText">0 / 65.5K tokens</div><div id="meterBar"><div id="meterFill"></div></div></div>
+  <div id="meterWrap"><div id="meterText">0 / 262K tokens</div><div id="meterBar"><div id="meterFill"></div></div></div>
 </header>
 <div id="msgs"><div id="col"></div></div>
 <div id="composerWrap">
@@ -115,7 +115,7 @@ code{font:13px/1.5 ui-monospace,Menlo,Consolas,monospace}
 </div></div>
 <script>
 const $=id=>document.getElementById(id);
-const CTX=65536, SYS='You are Qwen, a helpful assistant. When asked for 3D models or code, give complete runnable code in fenced code blocks with the language name.';
+const CTX=262144, SYS='You are Qwen, a helpful assistant. When asked for 3D models or code, give complete runnable code in fenced code blocks with the language name.';
 const LS_CHATS='qwenRelayChatsV1', LS_CUR='qwenRelayCurrentV1';
 let token=localStorage.getItem('qwenRelayToken')||'';
 let chats=[], currentId=null, pending=[], busy=false, aborter=null;
@@ -223,7 +223,7 @@ function estTokens(){
 function fmtK(n){return n>=1000?(n/1000).toFixed(1).replace(/\.0$/,'')+'K':String(n)}
 function updateMeter(){
   const t=estTokens(),pct=Math.min(100,t/CTX*100);
-  $('meterText').textContent='≈ '+fmtK(t)+' / 65.5K tokens';
+  $('meterText').textContent='≈ '+fmtK(t)+' / 262K tokens';
   const f=$('meterFill');f.style.width=pct+'%';
   f.className=pct>92?'full':pct>75?'hot':'';
 }
