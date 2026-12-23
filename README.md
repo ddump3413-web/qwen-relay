@@ -39,7 +39,18 @@ Free tier note: the service sleeps after ~15 min idle; first open takes
 
 ## Files
 - `server.js` — relay + API (Node, only dependency: `ws`)
-- `public/index.html` — mobile chat UI (streaming, code blocks + copy)
+- `public/index.html` — Ollama-style chat UI (sidebar history, file/image upload, token meter, streaming, code copy)
 - `relay_agent.py` — standalone Colab agent (env-configured)
 - `relay_cell.py` — self-contained notebook cell version
 - `render.yaml` — Render blueprint
+
+## OpenAI-compatible API (phone apps)
+Use in ChatterUI or any OpenAI-compatible app:
+- **Base URL:** `https://qwen-relay-z4u9.onrender.com/v1`
+- **Model:** `qwen4-35b-a3b`
+- **API key:** your CHAT_PASSWORD (the derived web token also works)
+
+Endpoints: `GET /v1/models`, `POST /v1/chat/completions`
+(streaming and non-streaming, CORS enabled). Works only while the Colab
+runtime + relay cell are running; otherwise 503. Keep the key private —
+whoever uses it burns your Colab compute units.

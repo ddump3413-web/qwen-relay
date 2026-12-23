@@ -29,6 +29,11 @@ function json(res, code, obj) {
   res.writeHead(code, { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) });
   res.end(body);
 }
+function cors(res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+}
 function readBody(req, limit = 2 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
     const chunks = []; let size = 0;
@@ -40,6 +45,8 @@ function readBody(req, limit = 2 * 1024 * 1024) {
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
+  cors(res);
+  if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
   try {
     if (req.method === 'GET' && url.pathname === '/') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
@@ -53,22 +60,39 @@ const server = http.createServer(async (req, res) => {
       if (!safeEq(password, CHAT_PASSWORD)) return json(res, 401, { error: 'wrong password' });
       return json(res, 200, { token: CHAT_TOKEN });
     }
-    if (req.method === 'POST' && url.pathname === '/api/chat') {
+    if (req.method === 'GET' && url.pathname === '/v1/models') {
       const auth = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
-      if (!safeEq(auth, CHAT_TOKEN)) return json(res, 401, { error: 'unauthorized' });
-      if (!agent || agent.readyState !== 1) return json(res, 503, { error: 'Colab model offline — start the notebook + relay cell' });
-      const payload = JSON.parse((await readBody(req)).toString() || '{}');
+      if (!safeEq(auth, CHAT_TOKEN) && !safeEq(auth, CHAT_PASSWORD))
+        return json(res, 401, { error: { message: 'unauthorized', type: 'invalid_request_error' } });
+      return json(res, 200, { object: 'list', data: [{
+        id: 'qwen4-35b-a3b', object: 'model', created: 0, owned_by: 'colab',
+      }] });
+    }
+    if (req.method === 'POST' && (url.pathname === '/api/chat' || url.pathname === '/v1/chat/completions')) {
+      const auth = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+      // /api/chat: derived token (web UI). /v1: chat password OR derived token (apps).
+      const ok = url.pathname === '/api/chat'
+        ? safeEq(auth, CHAT_TOKEN)
+        : (safeEq(auth, CHAT_TOKEN) || safeEq(auth, CHAT_PASSWORD));
+      if (!ok) return json(res, 401, { error: { message: 'unauthorized', type: 'invalid_request_error' } });
+      if (!agent || agent.readyState !== 1)
+        return json(res, 503, { error: { message: 'Colab model offline — start the notebook + relay cell', type: 'server_error' } });
+      const payload = JSON.parse((await readBody(req, 16 * 1024 * 1024)).toString() || '{}');
       if (!Array.isArray(payload.messages) || !payload.messages.length)
-        return json(res, 400, { error: 'messages[] required' });
-      const body = Buffer.from(JSON.stringify({ ...payload, stream: true }));
+        return json(res, 400, { error: { message: 'messages[] required', type: 'invalid_request_error' } });
+      const stream = url.pathname === '/api/chat' ? true : payload.stream !== false;
+      const body = Buffer.from(JSON.stringify({
+        ...payload, stream,
+        stream_options: stream ? { include_usage: true, ...(payload.stream_options || {}) } : payload.stream_options,
+      }));
       const id = crypto.randomUUID();
       const timer = setTimeout(() => {
         if (pending.delete(id) && !res.writableEnded) {
-          if (!res.headersSent) json(res, 504, { error: 'model timed out' }); else res.end();
+          if (!res.headersSent) json(res, 504, { error: { message: 'model timed out', type: 'server_error' } }); else res.end();
         }
       }, 10 * 60 * 1000);
       pending.set(id, { res, timer, headed: false });
-      res.on('close', () => { // phone went away mid-stream: tell agent to abort upstream
+      res.on('close', () => { // client went away mid-stream: tell agent to abort upstream
         if (!res.writableEnded && pending.delete(id)) {
           clearTimeout(timer); try { agent.send(JSON.stringify({ id, type: 'abort' })); } catch {}
         }
