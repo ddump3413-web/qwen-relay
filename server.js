@@ -90,7 +90,7 @@ const server = http.createServer(async (req, res) => {
         if (pending.delete(id) && !res.writableEnded) {
           if (!res.headersSent) json(res, 504, { error: { message: 'model timed out', type: 'server_error' } }); else res.end();
         }
-      }, 10 * 60 * 1000);
+      }, 2 * 60 * 60 * 1000);
       pending.set(id, { res, timer, headed: false });
       res.on('close', () => { // client went away mid-stream: tell agent to abort upstream
         if (!res.writableEnded && pending.delete(id)) {

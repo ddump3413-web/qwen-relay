@@ -30,7 +30,7 @@ async def handle(ws, msg, tasks):
         headers["Authorization"] = f"Bearer {LLAMA_API_KEY}"
     body = base64.b64decode(msg.get("body_b64") or "")
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(600.0, connect=10.0), trust_env=False) as client:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(7200.0, connect=10.0), trust_env=False) as client:
             async with client.stream(msg.get("method", "POST"),
                                      LLAMA_BASE + msg["path"],
                                      headers=headers, content=body) as resp:
