@@ -91,15 +91,19 @@ const server = http.createServer(async (req, res) => {
         id: 'qwen4-35b-a3b', object: 'model', created: 0, owned_by: 'colab',
       }] });
     }
-    if (req.method === 'POST' && (url.pathname === '/v1/audio/speech' || url.pathname === '/api/sfx')) {
+    if (req.method === 'POST' && (url.pathname === '/v1/audio/speech' || url.pathname === '/v1/audio/clone' || url.pathname === '/api/sfx')) {
       const auth = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
       if (!safeEq(auth, CHAT_TOKEN) && !safeEq(auth, CHAT_PASSWORD))
         return json(res, 401, { error: { message: 'unauthorized', type: 'invalid_request_error' } });
       if (!agent || agent.readyState !== 1)
         return json(res, 503, { error: { message: 'Colab audio offline — start notebook + audio server + relay cell', type: 'server_error' } });
-      const payload = JSON.parse((await readBody(req, 1024 * 1024)).toString() || '{}');
-      if (url.pathname === '/v1/audio/speech' && !payload.input)
+      // clone carries a base64 reference wav, so it needs a larger body cap
+      const limit = url.pathname === '/v1/audio/clone' ? 24 * 1024 * 1024 : 1024 * 1024;
+      const payload = JSON.parse((await readBody(req, limit)).toString() || '{}');
+      if ((url.pathname === '/v1/audio/speech' || url.pathname === '/v1/audio/clone') && !payload.input)
         return json(res, 400, { error: { message: 'input required', type: 'invalid_request_error' } });
+      if (url.pathname === '/v1/audio/clone' && (!payload.ref_audio_b64 || !payload.ref_text))
+        return json(res, 400, { error: { message: 'ref_audio_b64 and ref_text required', type: 'invalid_request_error' } });
       if (url.pathname === '/api/sfx' && !payload.prompt)
         return json(res, 400, { error: { message: 'prompt required', type: 'invalid_request_error' } });
       forwardToAgent(req, res, url.pathname, 'audio', Buffer.from(JSON.stringify(payload)));
